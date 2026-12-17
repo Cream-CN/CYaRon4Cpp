@@ -99,16 +99,31 @@ TEST(io_input_content_and_output_content) {
 TEST(io_output_gen_with_stdin_filter) {
     IO io({.file_prefix = kDir + "/gen", .data_id = 2});
     io.input_writeln(3, 4);
+#ifdef _WIN32
+    // String commands are handed to cmd.exe on Windows, and there is no POSIX
+    // toolset to rely on; `findstr .` is a stdin filter that ships with the OS.
+    io.output_gen("findstr .");
+#else
     io.output_gen("awk '{print $1*$2}'");
+#endif
     io.close();
     CHECK_EQ(read_file(kDir + "/gen2.in"), "3 4\n");
+#ifdef _WIN32
+    CHECK_EQ(read_file(kDir + "/gen2.out"), "3 4\n");
+#else
     CHECK_EQ(read_file(kDir + "/gen2.out"), "12\n");
+#endif
 }
 
 TEST(io_output_gen_argv_form) {
     IO io({.file_prefix = kDir + "/genargv", .data_id = 1});
     io.input_writeln(5);
+#ifdef _WIN32
+    // The argv form is still joined and executed through cmd.exe on Windows.
+    io.output_gen(std::vector<std::string>{"cmd", "/c", "echo", "x"});
+#else
     io.output_gen(std::vector<std::string>{"tr", "5", "x"});
+#endif
     io.close();
     CHECK_EQ(read_file(kDir + "/genargv1.out"), "x\n");
 }
@@ -116,6 +131,10 @@ TEST(io_output_gen_argv_form) {
 TEST(io_output_gen_timeout) {
     IO io({.file_prefix = kDir + "/slow", .data_id = 1});
     io.input_writeln(1);
+#ifdef _WIN32
+    CHECK_THROWS(io.output_gen("ping -n 6 127.0.0.1", {.time_limit = 0.2}), TimeoutExpired);
+#else
     CHECK_THROWS(io.output_gen("sleep 5", {.time_limit = 0.2}), TimeoutExpired);
+#endif
     io.close();
 }

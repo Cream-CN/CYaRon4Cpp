@@ -2,17 +2,20 @@
 
 [CYaRon](https://github.com/luogu-dev/cyaron) 的 C++20 重写：把 Python 版的 OI 测试数据生成器做成一个头文件库，类名、方法名、位置参数顺序、输出格式都尽量与上游一一对应，方便在同一套数据生成脚本里改用 C++ 以获得更快的生成速度和更少的运行时依赖。
 
-- 版本：0.2.0
+- 版本：0.2.1
 - 语言标准：C++20（用到指定初始化器、`std::variant`、`requires`）
 - 形态：header-only，`#include <cyaron/cyaron.hpp>` 即可
 - 许可证：LGPL-3.0-or-later（见下文“许可证”一节）
-- 规模：`include/cyaron` 下 24 个头文件，约 4760 行；95 个单元测试，5953 条断言
+- 规模：`include/cyaron` 下 24 个头文件，约 4800 行；95 个单元测试，5954 条断言
+- 平台：Linux（GCC 11.4）与 Windows（MinGW-w64 GCC 16.2.0）实测通过，MSVC 未验证
 
 ## 与上游的关系
 
 本仓库是 [luogu-dev/cyaron](https://github.com/luogu-dev/cyaron) 的**派生作品**，对照的是 commit `f32ebadc72a9d70f52650e811a67b10919c84401`（2026-03-21，`cyaron 0.6.x` 时期）。上游使用 **LGPL-3.0**（不是 MIT），因此本仓库同样以 LGPL-3.0-or-later 发布，`LICENSE` 文件是上游原文，未作改动。分发本库（包括以静态库/可执行文件形式链接）时请遵守 LGPL-3.0 的相应条款。
 
 从 0.2.0 起，随机数引擎与 CPython 3.12 的 MT19937 逐位对齐：同一个整数种子或字符串种子在 Python 版和 C++ 版里产生完全相同的随机流，图、向量、字符串、多边形、区间查询等随机生成器输出逐字节一致（`String.random_regular` 的生成文本除外，原因见“行为差异”）。
+
+0.2.1 是 Windows 平台修复版：`<windows.h>` 带来的 GDI 声明 `Polygon` 会与 `cyaron::Polygon` 冲突，`process.hpp` 现在在包含前定义 `NOGDI` / `WIN32_LEAN_AND_MEAN` / `NOMINMAX`；测试与 `examples/compare.cpp` 不再依赖 `cat`、`awk`、`tr`、`sleep` 等 POSIX 工具，Windows 下改用系统自带的 `findstr`、`ping`、`cmd /c`。功能与 0.2.0 相同。
 
 移植过程中逐文件对照了上游的 `io.py`、`graph.py`、`math.py`、`query.py`、`compare.py`、`vector.py`、`polygon.py`、`string.py`、`sequence.py`、`merger.py`、`log.py`、`utils.py`、`consts.py` 与 `graders/`，并用一套双语言差分程序（`tools/conformance/`）校验输出。上游的若干 bug 与 Python 特有的语义在移植时被保留或修正，逐条列在“行为差异”一节，不做隐式处理。
 
@@ -79,6 +82,26 @@ test_data.output_gen("./std")
    ```
 
 CMake 选项：`CYARON_BUILD_TESTS`（默认 ON）、`CYARON_BUILD_EXAMPLES`（默认 ON）、`CYARON_BUILD_CONFORMANCE`（默认 ON）。
+
+### Windows
+
+MinGW-w64 与 MSVC 都不需要额外链接设置，但还是直接用命令行最简单：
+
+```powershell
+g++ -std=c++20 -O2 -I include main.cpp -o main.exe
+```
+
+两点与平台相关的注意事项：
+
+- `process.hpp` 在包含 `<windows.h>` 之前定义了 `WIN32_LEAN_AND_MEAN`、`NOMINMAX`、`NOGDI`。`NOGDI` 是必需的：`<wingdi.h>` 里声明了 GDI 函数 `Polygon`，在 `using namespace cyaron;` 下会与 `cyaron::Polygon` 撞名。如果先把 `<windows.h>` 包含进来，这三个宏就失效了，请保证 cyaron 的头文件在前。
+- `IO.output_gen()` 在 Windows 上总是经由 `cmd.exe /C` 执行，字符串形式和 `argv` 形式都一样（`argv` 会被拼接成一条命令行）。因此 `cmd` 的内建命令、管道、重定向都能用，但也意味着参数里的 `"`、`&`、`|`、`%` 会被 `cmd` 解析，和 POSIX 下 `sh -c` 的行为不完全等价。传真实可执行文件路径最省心。
+
+Windows 下跑测试（`tests/` 里的 POSIX 命令已换成 `findstr`、`ping`）：
+
+```powershell
+g++ -std=c++20 -O2 -I include tests/main.cpp tests/test_*.cpp -o cyaron_tests.exe
+.\cyaron_tests.exe
+```
 
 ## 关键字参数怎么写
 
@@ -307,7 +330,7 @@ IO({.file_prefix = "heat", .data_id = i, .disable_output = true})
 12. **`String.random(length, charset=list)` 的怪行为被保留**：传列表时返回列表里的**一个元素**，而不是 `length` 个字符。上游 `examples/test_str.py` 依赖的正是这个行为。
 13. **`Compare` 是顺序执行的**。上游默认 `max_workers=-1`（实际也是顺序），C++ 接受 `max_workers` 参数但忽略它，不会并行跑程序。
 14. **`log` 的注册接口简化**，见上一节。
-15. **Windows 分支未在 CI 验证**。`output_gen` 在 Windows 上走 `CreateProcessA` + 匿名管道 + `TerminateProcess`，代码已经写好，但作者手上没有 Windows 工具链做实测；POSIX 分支（fork/exec、`setpgid`、超时后 `kill(-pid, SIGKILL)`）在 Linux 上通过了测试。
+15. **Windows 子进程分支已在 MinGW-w64 上实测，MSVC 仍未验证**。`output_gen` 在 Windows 上走 `CreateProcessA` + 匿名管道 + `TerminateProcess`，超时能杀掉进程（`tests/test_io.cpp`、`tests/test_compare.cpp` 用 `ping -n 6` 覆盖这条路径）；POSIX 分支（fork/exec、`setpgid`、超时后 `kill(-pid, SIGKILL)`）在 Linux 上通过测试。由于 Windows 上所有命令都经 `cmd.exe /C` 执行，`argv` 形式并不等价于 `execvp`：参数会被 `cmd` 重新解析，含双引号的参数另有转义风险，这一点与上游 `subprocess` 的 `shell=False` 不同。
 16. **`n2words(num, join=False)` 的返回值**变为独立的 `n2words_list(num)`，因为 C++ 函数不能按参数值改变返回类型。
 17. **`Graph(int)` 构造函数是 `explicit`**，避免 `Graph g = some_bool;` 这种隐式转换悄悄构造出一张单点图。
 18. **`Polygon::to_str` 的整数判定是启发式的**：坐标是整数值时按整数打印（对应 Python 里传 `int` 的常见写法），否则用 `repr(float)` 的格式。若上游传入的是浮点 `1.0`，Python 会打印 `1.0`，这里是 `1`。
@@ -340,7 +363,7 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build --output-on
 g++ -std=c++20 -O2 -I include tests/main.cpp tests/test_*.cpp -o cyaron_tests && ./cyaron_tests
 ```
 
-95 个测试、5953 条断言，覆盖字符串化与浮点格式、`Writer` 的分隔符/换行状态、`IO` 的文件命名与 `output_gen`（含超时）、`Graph` 各工厂的结构不变量（边数、连通性、无自环、DAG 定向、度序列还原）、`SwitchGraph`、矩阵、`Vector`/`String`/`Sequence`/`Polygon`/`RangeQuery`/`Merger`、`math` 全部函数、grader 与 `Compare`，以及一组带 CPython 3.12.11 期望值的随机兼容测试（整数/字符串种子、`getrandbits`、`randint`/`randrange`、`shuffle`/`sample`/`choices`、各生成器调用后的流位置、`SwitchGraph.switch` 序列、`random_regular` 的流消耗与可复现性）。
+95 个测试、5954 条断言，覆盖字符串化与浮点格式、`Writer` 的分隔符/换行状态、`IO` 的文件命名与 `output_gen`（含超时）、`Graph` 各工厂的结构不变量（边数、连通性、无自环、DAG 定向、度序列还原）、`SwitchGraph`、矩阵、`Vector`/`String`/`Sequence`/`Polygon`/`RangeQuery`/`Merger`、`math` 全部函数、grader 与 `Compare`，以及一组带 CPython 3.12.11 期望值的随机兼容测试（整数/字符串种子、`getrandbits`、`randint`/`randrange`、`shuffle`/`sample`/`choices`、各生成器调用后的流位置、`SwitchGraph.switch` 序列、`random_regular` 的流消耗与可复现性）。断言数在 Linux 与 Windows 上相同，两个平台上都是 0 失败。
 
 ### 双语言差分
 

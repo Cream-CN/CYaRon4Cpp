@@ -11,6 +11,22 @@
 #include <vector>
 
 #ifdef _WIN32
+// The subprocess helper only needs kernel/process APIs, but <windows.h> drags
+// in <wingdi.h>, which declares a GDI function named Polygon. With
+// `using namespace cyaron;` that collides with cyaron::Polygon. Excluding GDI
+// (NOGDI) removes the clash; WIN32_LEAN_AND_MEAN and NOMINMAX keep the rest of
+// the Win32 surface from leaking into user code. If <windows.h> was already
+// included by the translation unit these defines have no effect, so include
+// the cyaron headers first.
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef NOGDI
+#define NOGDI
+#endif
 #include <windows.h>
 
 #include <io.h>

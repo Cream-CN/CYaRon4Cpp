@@ -33,10 +33,20 @@ TEST(strtolines) {
 }
 
 TEST(escape_path_matches_shlex_quote) {
+    // Upstream: shlex.quote() on POSIX, `"` + backslashes turned into slashes +
+    // `"` on Windows (cyaron.utils.escape_path).
+#ifdef _WIN32
+    CHECK_EQ(escape_path("plain"), "\"plain\"");
+    CHECK_EQ(escape_path("a b"), "\"a b\"");
+    CHECK_EQ(escape_path("it's/x.in"), "\"it's/x.in\"");
+    CHECK_EQ(escape_path(""), "\"\"");
+    CHECK_EQ(escape_path("a\\b c"), "\"a/b c\"");
+#else
     CHECK_EQ(escape_path("plain"), "plain");
     CHECK_EQ(escape_path("a b"), "'a b'");
     CHECK_EQ(escape_path("it's/x.in"), R"('it'"'"'s/x.in')");
     CHECK_EQ(escape_path(""), "''");
+#endif
 }
 
 TEST(randint_bounds) {

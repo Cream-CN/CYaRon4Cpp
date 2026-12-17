@@ -53,14 +53,20 @@ TEST(compare_output_with_two_files) {
 }
 
 TEST(compare_program_against_std_program) {
-    // `echo 1111` and `cat` both print the input, so they must agree.
+    // `echo 1111` prints a constant and the standard program echoes the input,
+    // so the pair must agree; `echo 2222` must not.
     IO io({.input_file = kDir + "/program.in"});
     std::filesystem::create_directories(kDir);
     io.input_writeln(1111);
+#ifdef _WIN32
+    const std::string std_program = "findstr .";  // reads stdin, no POSIX tools on Windows
+#else
+    const std::string std_program = "cat";
+#endif
     CHECK_NOTHROW(Compare::program({Compare::Program("echo 1111")},
-                                   {.input = &io, .std_program = "cat"}));
+                                   {.input = &io, .std_program = std_program}));
     CHECK_THROWS(Compare::program({Compare::Program("echo 2222")},
-                                  {.input = &io, .std_program = "cat"}),
+                                  {.input = &io, .std_program = std_program}),
                  CompareMismatch);
     io.close();
 }
@@ -88,8 +94,14 @@ TEST(compare_registry_exposes_default_grader) {
 TEST(compare_program_timeout) {
     IO io({.input_file = kDir + "/timeout.in"});
     io.input_writeln(1);
+#ifdef _WIN32
+    CHECK_THROWS(Compare::program({Compare::Program("ping -n 6 127.0.0.1", 0.2)},
+                                  {.input = &io, .std_program = "findstr ."}),
+                 TimeoutExpired);
+#else
     CHECK_THROWS(Compare::program({Compare::Program("sleep 5", 0.2)},
                                   {.input = &io, .std_program = "cat"}),
                  TimeoutExpired);
+#endif
     io.close();
 }
