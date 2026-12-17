@@ -2,6 +2,8 @@
 
 C++改版的CYaRon，由Deepseek生成。
 
+为了让随机数对其Python，随机数使用了Python的Mt19937
+
 **CYaRon** **Y**et **A**nother **R**andom **O**lympic-i**N**formatics test data generator
 
 上游项目地址: [https://github.com/luogu-dev/cyaron](https://github.com/luogu-dev/cyaron)
