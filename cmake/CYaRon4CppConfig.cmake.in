@@ -1,0 +1,4 @@
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/CYaRon4CppTargets.cmake")
+check_required_components(CYaRon4Cpp)
