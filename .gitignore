@@ -9,3 +9,4 @@ Makefile
 *.exe
 *.out
 .DS_Store
+/.vs
