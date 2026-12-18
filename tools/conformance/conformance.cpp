@@ -48,6 +48,18 @@ std::string py_str_list(const std::vector<std::string>& values) {
 
 void section(const char* name) { std::printf("== %s ==\n", name); }
 
+// Python's fibonacci() is arbitrary precision.  The C++ one is exact only while
+// Int128 can hold the result; without __int128 (MSVC) Int128 is long long and
+// F(100) wraps.  Fall back to the exact decimal path there so this line stays
+// identical to the Python reference.
+std::string fib100() {
+#ifdef __SIZEOF_INT128__
+    return str(fibonacci(100));
+#else
+    return fibonacci_decimal(100);
+#endif
+}
+
 void probe_str() {
     section("str");
     const double values[] = {0.5, 1.0, 1e16, 1e15, 0.0001, 0.00001, 1e-7, 123.456, 1e20, -2.5, 0.1 + 0.2, 3.14};
@@ -58,7 +70,7 @@ void probe_str() {
     std::printf("%s\n", str(false).c_str());
     std::printf("%s\n", str("hello").c_str());
     std::printf("%s\n", str('x').c_str());
-    std::printf("%s\n", str(fibonacci(100)).c_str());
+    std::printf("%s\n", fib100().c_str());
     std::printf("%s\n", fibonacci_decimal(184).c_str());
     std::printf("%s\n", fibonacci_decimal(500).c_str());
 }
@@ -166,7 +178,7 @@ void probe_math() {
     std::printf("%s\n", py_list(pal_list(2)).c_str());
     std::printf("%s\n", py_list(pal_list(3)).c_str());
     std::printf("%s\n", std::to_string(sof_digits(145)).c_str());
-    std::printf("%s\n", str(fibonacci(100)).c_str());
+    std::printf("%s\n", fib100().c_str());
     std::printf("%s\n", std::to_string(sos_digits(123)).c_str());
     std::printf("%s\n", std::to_string(pow_digits(123, 3)).c_str());
     std::printf("%s\n", str(is_prime(97)).c_str());

@@ -20,7 +20,7 @@
 #include "cyaron/weight.hpp"
 #include "cyaron/writer.hpp"
 
-#define CYARON_VERSION "0.3.1"
+#define CYARON_VERSION "0.3.2"
 #define CYARON_VERSION_MAJOR 0
 #define CYARON_VERSION_MINOR 3
-#define CYARON_VERSION_PATCH 1
+#define CYARON_VERSION_PATCH 2

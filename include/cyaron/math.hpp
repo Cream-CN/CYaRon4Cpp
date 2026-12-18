@@ -122,6 +122,7 @@ using Int128 = long long;
 
 namespace detail {
 
+#ifdef __SIZEOF_INT128__
 inline std::pair<Int128, Int128> fib_pair(long long n) {
     if (n == 0) return {0, 1};
     const auto half = fib_pair(n / 2);
@@ -132,6 +133,23 @@ inline std::pair<Int128, Int128> fib_pair(long long n) {
     if (n % 2 == 0) return {c, e};
     return {e, c + e};
 }
+#else
+// Without __int128 the doubling identity for F(92) also forms F(93)
+// (12200160415121876738), which overflows signed long long.  Unsigned 64-bit
+// intermediates hold it exactly (< 2^64), so F(92) -- the largest Fibonacci
+// number that fits in long long -- is computed without signed overflow.
+// F(93) and beyond wrap; use fibonacci_decimal() for those.
+inline std::pair<Int128, Int128> fib_pair(long long n) {
+    if (n == 0) return {0, 1};
+    const auto half = fib_pair(n / 2);
+    const unsigned long long a = static_cast<unsigned long long>(half.first);
+    const unsigned long long b = static_cast<unsigned long long>(half.second);
+    const unsigned long long c = a * (2ULL * b - a);
+    const unsigned long long e = b * b + a * a;
+    if (n % 2 == 0) return {static_cast<Int128>(c), static_cast<Int128>(e)};
+    return {static_cast<Int128>(e), static_cast<Int128>(c + e)};
+}
+#endif
 
 }  // namespace detail
 

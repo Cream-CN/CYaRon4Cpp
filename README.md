@@ -44,7 +44,7 @@ clang++ -std=c++20 -Iinclude -c cyaron.pcm -fmodule-file=cyaron.hpp.pcm -o cyaro
 
 Clang 链接时要把模块对象一起链进去，否则报 `undefined reference to 'initializer for module cyaron'`。
 
-已验证：MinGW-w64 GCC 16.2.0、Clang 23.1.8（UCRT64/Windows）、MSVC 19.52.37032（VS 2026 x64）都能编译并运行只写 `import cyaron;` 的消费者程序，三者输出逐字节相同，随机序列与 CPython 3.13 对齐（seed 12345：`randint(1, 100)` 为 54、`random()` 为 0.732685、`randrange(0, 1000)` 为 839）。头文件路径的单元测试：MinGW 为 5955 checks、MSVC 为 5954 checks，均 0 failures（差的一条是 128 位分支特有的断言）。
+已验证：MinGW-w64 GCC 16.2.0、Clang 23.1.8（UCRT64/Windows）、MSVC 19.52.37032（VS 2026 x64）都能编译并运行只写 `import cyaron;` 的消费者程序，三者输出逐字节相同，随机序列与 CPython 3.13 对齐（seed 12345：`randint(1, 100)` 为 54、`random()` 为 0.732685、`randrange(0, 1000)` 为 839）。头文件路径的单元测试：MinGW 为 5957 checks、MSVC 为 5956 checks，均 0 failures（差的一条是 128 位分支特有的断言）。
 
 ## MSVC
 
@@ -70,8 +70,8 @@ link /nologo app.obj cyaron.obj /OUT:app.exe
 - `/TP` 必须加，否则 cl 不认识 `.cppm` 扩展名，会把它当目标文件直接忽略（`D9024`/`D9027`）。
 - `/TP` 会把命令行上**所有**文件都按 C++ 源文件处理，所以 `.obj` 不能和 `/TP` 出现在同一条命令里；用 `/Tp <file>` 指定单个文件，或者像上面那样分编译、链接两步。
 - 消费者也得再给一次 `/headerUnit`。MSVC 的模块 IFC 不内嵌被重导出的标头单元，只写 `/reference cyaron=cyaron.ifc` 会在 `import cyaron;` 处报 `C7612` 找不到 `"cyaron/cyaron.hpp"` 的标头单元。
-- MSVC 没有 `__int128`：`Int128` 退化为 `long long`，`fibonacci()` 只在 F(92) 以内精确，要精确值请用 `fibonacci_decimal()`；`str(__int128)` 重载在这种情况下不参与编译。库内其它 128 位用法（`random.hpp` 的 `RandomUInt`、`str.hpp` 的重载）都有 `__SIZEOF_INT128__` 守卫或 64 位等价写法。
+- MSVC 没有 `__int128`：`Int128` 退化为 `long long`，`fibonacci()` 只在 F(92) 以内精确（无 `__int128` 时内部改用无符号 64 位中间量，F(92) 的倍增公式会经过 F(93)=12200160415121876738，无符号能放下，不会触发有符号溢出；F(93) 起回绕，实测为 -6246583658587674878），要精确值请用 `fibonacci_decimal()`；`str(__int128)` 重载在这种情况下不参与编译。库内其它 128 位用法（`random.hpp` 的 `RandomUInt`、`str.hpp` 的重载）都有 `__SIZEOF_INT128__` 守卫或 64 位等价写法。
 - `/W4` 下会有一批 `C4996`（`fopen`/`fileno`/`tmpfile` 未加 `_CRT_SECURE_NO_WARNINGS`）的噪音，不是错误。
 
-MSVC 侧同样验证过：整套单元测试、10 个示例、差分工具（110 行输出）全部编译运行通过。用 CMake 走这条路也可以，`cmake -G "Visual Studio 18 2026" -A x64` 配置后 13 个目标全部构建成功，`ctest -C Release` 1/1 通过（CMake 4.3.1）。
+MSVC 侧同样验证过：整套单元测试、10 个示例、差分工具（110 行输出）全部编译运行通过。用 CMake 走这条路也可以，`cmake -G "Visual Studio 18 2026" -A x64` 配置后 12 个可执行目标（单元测试 + 10 个示例 + 差分工具）全部构建成功，`ctest -C Release` 1/1 通过（CMake 4.3.1）。
 

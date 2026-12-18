@@ -53,6 +53,10 @@ TEST(fibonacci_known_values) {
     CHECK_EQ(fibonacci(0), Int128{0});
     CHECK_EQ(fibonacci(1), Int128{1});
     CHECK_EQ(fibonacci(10), Int128{55});
+    // F(92) is the largest Fibonacci number that fits in long long; it must be
+    // exact with or without __int128.
+    CHECK_EQ(fibonacci(92), Int128{7540113804746346429LL});
+    CHECK_EQ(str(fibonacci(92)), "7540113804746346429");
 #ifdef __SIZEOF_INT128__
     CHECK_EQ(str(fibonacci(100)), "354224848179261915075");  // the literal does not fit in long long
 #else
