@@ -34,8 +34,16 @@ TEST(str_int_and_bool) {
 }
 
 TEST(str_int128) {
+#ifdef __SIZEOF_INT128__
     const Int128 value = static_cast<Int128>(1) << 100;
     CHECK_EQ(str(value), "1267650600228229401496703205376");
+    CHECK_EQ(str(-(static_cast<Int128>(1) << 100)), "-1267650600228229401496703205376");
+#else
+    // No 128-bit integer type (MSVC): Int128 degrades to long long, so there is
+    // no value here that a long long cannot represent.  The overload itself is
+    // compiled out in str.hpp, and str(long long) is covered above.
+    CHECK_EQ(str(-9223372036854775807LL - 1), "-9223372036854775808");
+#endif
 }
 
 TEST(str_containers) {

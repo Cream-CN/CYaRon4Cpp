@@ -115,6 +115,8 @@ inline long long sof_digits(long long n) {
 #ifdef __SIZEOF_INT128__
 using Int128 = __int128;
 #else
+// MSVC has no __int128.  Int128 degrades to long long, which means fibonacci()
+// is exact only up to F(92) there; use fibonacci_decimal() for anything larger.
 using Int128 = long long;
 #endif
 
@@ -267,7 +269,10 @@ inline std::vector<std::pair<long long, int>> factor(long long n) {
         const int gap_count = f < 11 ? 5 : 8;
         for (int gi = 0; gi < gap_count; ++gi) {
             f += gaps[gi];
-            if (static_cast<__int128>(f) * f > n) {
+            // f * f > n, written so that no 128-bit type is needed (MSVC has
+            // none): for positive f the two forms are equivalent, because
+            // f * f > n <=> n / f < f <=> f > n / f.
+            if (f > n / f) {
                 if (n != 1) factors.emplace_back(n, 1);
                 return factors;
             }

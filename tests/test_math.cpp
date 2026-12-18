@@ -53,7 +53,14 @@ TEST(fibonacci_known_values) {
     CHECK_EQ(fibonacci(0), Int128{0});
     CHECK_EQ(fibonacci(1), Int128{1});
     CHECK_EQ(fibonacci(10), Int128{55});
+#ifdef __SIZEOF_INT128__
     CHECK_EQ(str(fibonacci(100)), "354224848179261915075");  // the literal does not fit in long long
+#else
+    // MSVC has no __int128, so Int128 is long long and fibonacci() is exact only
+    // up to F(92).  fibonacci_decimal() is the arbitrary-precision path and is
+    // the one that keeps the Python-compatible answer.
+    CHECK_EQ(fibonacci_decimal(100), "354224848179261915075");
+#endif
     CHECK_THROWS(fibonacci(-1), std::invalid_argument);
     CHECK_EQ(fibonacci_decimal(0), "0");
     CHECK_EQ(fibonacci_decimal(10), "55");

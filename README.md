@@ -44,4 +44,34 @@ clang++ -std=c++20 -Iinclude -c cyaron.pcm -fmodule-file=cyaron.hpp.pcm -o cyaro
 
 Clang 链接时要把模块对象一起链进去，否则报 `undefined reference to 'initializer for module cyaron'`。
 
-已验证：MinGW-w64 GCC 16.2.0 与 Clang 23.1.8（UCRT64/Windows）都能编译并运行只写 `import cyaron;` 的消费者程序，两边输出一致，随机序列与 CPython 3.13 对齐（seed 12345：`randint(1, 100)` 为 54、`random()` 为 0.732685、`randrange(0, 1000)` 为 839）。MSVC 未验证，手上没有 MSVC。头文件路径的单元测试在 Windows / Linux 上分别为 5954 / 5953 checks，全部通过。
+已验证：MinGW-w64 GCC 16.2.0、Clang 23.1.8（UCRT64/Windows）、MSVC 19.52.37032（VS 2026 x64）都能编译并运行只写 `import cyaron;` 的消费者程序，三者输出逐字节相同，随机序列与 CPython 3.13 对齐（seed 12345：`randint(1, 100)` 为 54、`random()` 为 0.732685、`randrange(0, 1000)` 为 839）。头文件路径的单元测试：MinGW 为 5955 checks、MSVC 为 5954 checks，均 0 failures（差的一条是 128 位分支特有的断言）。
+
+## MSVC
+
+MSVC 的用法和另两家不一样，`/headerUnit` 的左侧必须是**编译器解析后的头文件绝对路径**，写 `import` 里那个相对路径会报 `C5058`+`C7612`：
+
+```bat
+:: 1. 先给 umbrella 头生成标头单元，产出 cyaron.hpp.ifc
+cl /nologo /std:c++20 /EHsc /Iinclude /exportHeader /headerName:quote cyaron/cyaron.hpp
+
+:: 2. 编模块接口，产出 cyaron.ifc 与 cyaron.obj
+cl /nologo /std:c++20 /EHsc /Iinclude /interface /c /TP include\cyaron.cppm ^
+   /headerUnit "%CD%\include\cyaron\cyaron.hpp=cyaron.hpp.ifc" /Fo:cyaron.obj
+
+:: 3. 用模块：模块和它重导出的标头单元都要引用，最后链接 cyaron.obj
+cl /nologo /std:c++20 /EHsc /Iinclude /Tp app.cpp /c ^
+   /reference cyaron=cyaron.ifc ^
+   /headerUnit "%CD%\include\cyaron\cyaron.hpp=cyaron.hpp.ifc" /Fo:app.obj
+link /nologo app.obj cyaron.obj /OUT:app.exe
+```
+
+要点：
+
+- `/TP` 必须加，否则 cl 不认识 `.cppm` 扩展名，会把它当目标文件直接忽略（`D9024`/`D9027`）。
+- `/TP` 会把命令行上**所有**文件都按 C++ 源文件处理，所以 `.obj` 不能和 `/TP` 出现在同一条命令里；用 `/Tp <file>` 指定单个文件，或者像上面那样分编译、链接两步。
+- 消费者也得再给一次 `/headerUnit`。MSVC 的模块 IFC 不内嵌被重导出的标头单元，只写 `/reference cyaron=cyaron.ifc` 会在 `import cyaron;` 处报 `C7612` 找不到 `"cyaron/cyaron.hpp"` 的标头单元。
+- MSVC 没有 `__int128`：`Int128` 退化为 `long long`，`fibonacci()` 只在 F(92) 以内精确，要精确值请用 `fibonacci_decimal()`；`str(__int128)` 重载在这种情况下不参与编译。库内其它 128 位用法（`random.hpp` 的 `RandomUInt`、`str.hpp` 的重载）都有 `__SIZEOF_INT128__` 守卫或 64 位等价写法。
+- `/W4` 下会有一批 `C4996`（`fopen`/`fileno`/`tmpfile` 未加 `_CRT_SECURE_NO_WARNINGS`）的噪音，不是错误。
+
+MSVC 侧同样验证过：整套单元测试、10 个示例、差分工具（110 行输出）全部编译运行通过。用 CMake 走这条路也可以，`cmake -G "Visual Studio 18 2026" -A x64` 配置后 13 个目标全部构建成功，`ctest -C Release` 1/1 通过（CMake 4.3.1）。
+
